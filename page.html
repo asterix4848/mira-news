@@ -1,0 +1,44 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MIRA News</title>
+<link rel="alternate" type="application/rss+xml" href="rss.xml">
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px 16px;max-width:920px;background:#f6f5ef;color:#122e33;font:16px system-ui}header,nav,section{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h1{letter-spacing:-2px;margin:0;font-size:36px}i{color:#b64320;font:italic 32px Georgia}a{color:inherit;text-decoration:none}header a{border:1px solid;border-radius:22px;padding:8px 16px;font-weight:bold}details,small{font-size:13px;color:#496063}details{margin:12px 0 22px;line-height:1.8}summary,button{cursor:pointer}nav{border-bottom:2px solid;justify-content:start;gap:0}button,input{font:inherit;border:0;background:transparent;padding:13px 6px;color:inherit}button{font-weight:600;font-size:14px}button.on{background:#123438;color:white;border-radius:8px 8px 0 0}section{padding:16px 0;font-size:14px}input[type=search]{background:white;border:1px solid #ced7d4;border-radius:8px;flex:1;min-width:130px}article a{display:block;padding:18px 4px;border-bottom:1px solid #ccd4ce}article:first-child a{padding:24px;background:#123438;color:white;border-radius:12px}article:first-child small{color:#bde6dc}b{display:block;font: bold 21px/1.23 Georgia;margin-top:9px;overflow-wrap:anywhere}article:first-child b{font-size:clamp(24px,4vw,36px)}article a:hover b{text-decoration:underline}strong{color:#b64320}label{padding:8px 0}
+</style>
+<header><h1>MIRA <i>News</i></h1><a id="feed">RSS ↗</a></header>
+<details><summary id="statusLine"></summary><div id="sources"></div></details>
+<nav><button id="rss">Tümü</button><button id="ai">Yapay zekâ</button><button id="yerel">Yerel</button><button id="yol">Yol durumu</button></nav>
+<aside hidden style="line-height:1.6;padding:14px;background:#e4ece7">
+<strong>Muğla • Günlük KGM bülteni</strong><div id="roadNote"></div>
+<a style="text-decoration:underline" href="https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/GunlukYolDurumuBulteni.aspx">Resmî bülteni aç ↗</a>
+<p>Yerel basında son 48 saatte çıkan ilgili başlıklar da listelenir. Kayıt olmaması yolun açık olduğunu göstermez.</p>
+Google Haritalar’da rotayı aç<br><div id="routes"></div></aside>
+<section><input type="search" id="q" placeholder="Başlık veya kaynak ara" aria-label="Ara"><label id="area"><input type="checkbox" id="ula"> Ula ve çevresi</label><small id="count"></small></section>
+<main></main>
+<script>
+const [items,stamp,failed,times]=DATA_HERE;
+const $=s=>document.querySelector(s),format=t=>new Date(t*1000).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function tick(){
+ $('#statusLine').textContent=(Date.now()/1000-stamp>3600?'⚠ Veri eski · ':'')+'Son kontrol '+format(stamp)+' (TSİ) · '+(8-failed.length)+'/8 kaynak';
+}
+tick();setInterval(tick,60000);
+for(let n of new Set([...Object.keys(times),...failed])){
+ const p=document.createElement('div');p.textContent=n+' · '+(times[n]?format(times[n]):'Veri yok')+(failed.includes(n)?' · Erişilemedi':'');$('#sources').append(p)
+}
+for(const [x,y] of [['Ula','Menteşe'],['Ula','Akyaka'],['Gökova','Marmaris'],['Menteşe','Yatağan'],['Menteşe','Fethiye']]){
+ const a=document.createElement('a');a.href='https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(x+', Muğla')+'&destination='+encodeURIComponent(y+', Muğla');a.textContent=x+' → '+y+' ↗';a.style='display:inline-block;padding:9px 16px 9px 0;font-weight:bold';a.target='_blank';a.rel='noopener';$('#routes').append(a)
+}
+$('#roadNote').textContent=failed.includes('KGM')?'Güncel bültene erişilemedi.':items.filter(r=>r[1]==='KGM').length+' bölgesel kayıt · Kontrol '+format(times.KGM);
+function draw(){
+ let cat=['ai','yerel','yol'].includes(location.hash.slice(1))?location.hash.slice(1):'rss';
+ document.querySelectorAll('button').forEach(b=>{b.className=b.id===cat?'on':'';b.onclick=()=>location.hash=b.id});
+ $('aside').hidden=cat!=='yol';$('#area').hidden=cat!=='yerel';$('#feed').href=cat+'.xml';
+ let main=$('main');main.replaceChildren();
+ for(let [ts,n,c,t,url] of items){
+ if(cat!=='rss'&&cat!==c&&!(c==='trafik'&&['yerel','yol'].includes(cat))||cat==='yerel'&&$('#ula').checked&&!/\bula\b|akyaka|gökova|çıtlık|kızılyaka/i.test(t)||!(n+' '+t).toLocaleLowerCase('tr').includes($('#q').value.trim().toLocaleLowerCase('tr')))continue;
+ let art=document.createElement('article'),a=document.createElement('a'),s=document.createElement('small'),b=document.createElement('b');
+ s.textContent=n+'  •  '+(n==='KGM'?format(ts).split(' ').slice(0,2).join(' '):format(ts))+'  ↗';b.textContent=t;a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.append(s,b);art.append(a);main.append(art)
+ }
+ $('#count').textContent=main.children.length+' haber';if(!main.children.length)main.textContent='Bu seçimde haber bulunamadı.'
+}
+onhashchange=draw;oninput=draw;draw();
+if(location.protocol==='https:')setInterval(async()=>{try{let r=await fetch('state.json',{cache:'no-store'});if(Object.values(await r.json()).some(x=>x.time>stamp))location.reload()}catch{}},120000);
+</script></html>
